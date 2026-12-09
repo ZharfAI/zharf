@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -25,6 +26,10 @@ func TestLaunchClaude(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "unrelated-key")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "unrelated-token")
 	t.Setenv("CLAUDE_CODE_USE_BEDROCK", "1")
+	// Their own status line: the launch adds none (TestLaunchClaudeAddsTheStatusLineOnlyWithoutTheirOwn).
+	claudeDir := t.TempDir()
+	os.WriteFile(filepath.Join(claudeDir, "settings.json"), []byte(`{"statusLine":{"type":"command","command":"mine"}}`), 0o600)
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	for _, name := range []string{"claude", "claude-code"} {
 		tio, base, err := launchTest(t, name, "--model", "qwen3.5-9b", "--", "--resume")
 		if err != nil {
@@ -55,6 +60,7 @@ func TestLaunchCodex(t *testing.T) {
 		"-c", `model_providers.zharf.base_url="` + base + `/v1"`,
 		"-c", `model_providers.zharf.env_key="ZHARF_API_KEY"`,
 		"-c", `model_providers.zharf.wire_api="responses"`,
+		"-c", "model_providers.zharf.stream_max_retries=1",
 		"exec", "hi",
 	}
 	if tio.execPath != "/opt/test/bin/codex" || !reflect.DeepEqual(tio.execArgs, want) {

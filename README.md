@@ -54,7 +54,7 @@ zharf run qwen3.5-plus               # chat
 zharf serve                          # Ollama API on http://127.0.0.1:11434
 ```
 
-Balance and top-ups are on [platform.zharf.ai/wallet](https://platform.zharf.ai/wallet).
+`zharf usage` shows your plan and wallet. Top-ups are on [platform.zharf.ai/wallet](https://platform.zharf.ai/wallet).
 
 ## Commands
 
@@ -68,7 +68,10 @@ Balance and top-ups are on [platform.zharf.ai/wallet](https://platform.zharf.ai/
 | `zharf run <model> [prompt]` | Ask once, or chat |
 | `zharf serve` | Serve the models over the Ollama and OpenAI APIs |
 | `zharf launch <app> --model <id>` | Start Claude Code, OpenCode, Codex, Qwen Code or Hermes on a ژرف model |
-| `zharf usage` | Where to see spending and balance |
+| `zharf usage` | Your ژرف‌یار plan and wallet: what is used, what is left, when it ends |
+| `zharf status` | Version, platform, key, plan and wallet at a glance |
+| `zharf wallet [on\|off]` (`extra-usage`) | Let the wallet pay what your plan cannot |
+| `zharf statusline` | One line of plan and wallet, for Claude Code's status bar |
 | `zharf update` | Install the latest zharf |
 | `zharf version`, `zharf help [command]` | |
 
@@ -251,10 +254,41 @@ If the app is missing, zharf prints its install command. OpenClaw can use zharf 
 `zharf serve`.
 Details: [docs/launch.md](docs/launch.md).
 
-## `zharf usage`, `zharf update`
+## Your plan: `zharf usage`, `zharf wallet`, `zharf status`
+
+A ژرف‌یار plan pays for the CLI and for the agents `zharf launch` starts, on the models it covers,
+because `zharf login` makes the key (a key made by hand on the keys page pays from the wallet).
+
+```text
+$ zharf usage
+platform.zharf.ai · ژرف‌یار Plus
+
+  This month    ███████████████████████░░░░░░░  75% used
+                338.2 of 450 ژرف used · 111.8 left · month ends Dec 18, 17:40 (in 9 days)
+
+  Plan covers   fast, everyday and advanced models · zharf models --plan
+  Wallet        12.5 ژرف · top up: https://platform.zharf.ai/wallet
+  When used up  calls stop and say so (zharf wallet on to continue from the wallet)
+```
+
+A trial also shows its day, which opens again at midnight, Tehran time.
 
 ```bash
-zharf usage            # links to the usage, wallet and keys pages (keys cannot read usage)
+zharf models --plan    # only the models your plan covers
+zharf wallet on        # when the plan cannot pay (used up, or a model above it), the wallet pays
+zharf wallet off       # ...or the call stops and says so (the default)
+zharf status           # version, key, plan and wallet in a few lines
+```
+
+Inside the agents: Codex's `/status` shows the plan (the month, a trial's day) and the wallet
+as its own limits and credits, since the platform sends them the way Codex reads them. Claude
+Code's `/usage` only knows Anthropic's subscriptions, so `zharf launch claude` puts the plan in
+Claude Code's status line (`zharf statusline`) unless you have a status line of your own.
+`zharf run` has `/usage`, `/status` and `/wallet` too.
+
+## `zharf update`
+
+```bash
 zharf update           # download the latest zharf for this system and replace this one
 zharf update --check   # only say whether there is a newer version
 ```
@@ -366,6 +400,12 @@ zharf launch opencode -m qwen3.5-plus
 <div dir="rtl">
 
 جزئیات هر برنامه در [docs/launch.md](docs/launch.md) آمده است.
+
+### پلن ژرف‌یار و کیف پول
+
+اگر پلن ژرف‌یار دارید، پلن هزینه zharf و دستیارهایی را که با `zharf launch` باز می‌کنید هم می‌دهد، با همان مدل‌هایی که در پلنتان است. دستور `zharf usage` نشان می‌دهد چقدر از سهمیه این ماه (و در دوره آزمایشی، از سهمیه امروز) مانده و موجودی کیف پولتان چقدر است. `zharf models --plan` فقط مدل‌های پلنتان را نشان می‌دهد.
+
+وقتی سهمیه تمام شود یا مدلی بالاتر از پلنتان انتخاب کنید، کار می‌ایستد و zharf به شما خبر می‌دهد. اگر می‌خواهید در این حالت هزینه از کیف پول برداشته شود، `zharf wallet on` را بزنید؛ `zharf wallet off` آن را خاموش می‌کند. همین تنظیم در صفحه پلن‌ها در platform.zharf.ai هم هست.
 
 ### متغیرهای محیطی
 

@@ -65,12 +65,25 @@ func launchApps() []launchApp {
 	}
 }
 
-// Claude Code speaks Messages at the platform's /anthropic base.
+// Claude Code speaks Messages at the platform's /anthropic base. Its own /usage reads Anthropic's
+// subscriptions only, so when the person has no status line of their own, Claude Code's status
+// line shows the ژرف‌یار plan and the wallet instead (zharf statusline).
 func planClaude(a *app, p *launchPlan, model, _ string, key string) error {
 	p.args = []string{"--model", model}
 	p.env["ANTHROPIC_BASE_URL"] = a.baseURL + "/anthropic"
 	p.env["ANTHROPIC_AUTH_TOKEN"] = key
 	p.env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = model
+	// The status line runs zharf again: it must ask the same platform.
+	p.env["ZHARF_BASE_URL"] = a.baseURL
+	if exe, err := os.Executable(); err == nil && !claudeHasStatusLine() {
+		command := exe
+		if strings.ContainsAny(command, " \t'\"") {
+			command = `"` + strings.ReplaceAll(command, `"`, `\"`) + `"`
+		}
+		settings, _ := json.Marshal(map[string]any{"statusLine": map[string]any{"type": "command", "command": command + " statusline", "padding": 0}})
+		p.args = append(p.args, "--settings", string(settings))
+		p.notes = append(p.notes, "Claude Code's status line shows your plan and wallet ('zharf usage' has the details).")
+	}
 	// Keep credentials and cloud provider overrides for other Claude profiles out of this run.
 	for _, name := range []string{
 		"ANTHROPIC_API_KEY", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_OAUTH_TOKEN",
@@ -97,6 +110,9 @@ func planCodex(_ *app, p *launchPlan, model, apiBase, key string) error {
 		"-c", "model_providers.zharf.base_url=" + tomlString(apiBase),
 		"-c", "model_providers.zharf.env_key=" + tomlString("ZHARF_API_KEY"),
 		"-c", "model_providers.zharf.wire_api=" + tomlString("responses"),
+		// A refusal (a plan used up, an empty wallet) is said once: Codex would otherwise ask
+		// five more times. The platform already retries the model for it.
+		"-c", "model_providers.zharf.stream_max_retries=1",
 	}
 	p.env["ZHARF_API_KEY"] = key
 	return nil
@@ -311,4 +327,35 @@ func commandOutput(name string, args ...string) (string, error) {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	return string(out), err
+}
+
+// claudeHasStatusLine reports whether the person's Claude Code settings (their own, or this
+// project's) already set a status line, which a launch must not replace.
+func claudeHasStatusLine() bool {
+	dirs := []string{}
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		dirs = append(dirs, dir)
+	} else if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".claude"))
+	}
+	if wd, err := os.Getwd(); err == nil {
+		dirs = append(dirs, filepath.Join(wd, ".claude"))
+	}
+	for _, dir := range dirs {
+		for _, name := range []string{"settings.json", "settings.local.json"} {
+			data, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				continue
+			}
+			var settings map[string]json.RawMessage
+			if json.Unmarshal(data, &settings) != nil {
+				// Unreadable settings: leave the status line alone.
+				return true
+			}
+			if _, ok := settings["statusLine"]; ok {
+				return true
+			}
+		}
+	}
+	return false
 }
