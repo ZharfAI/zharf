@@ -318,7 +318,7 @@ Connections time out after 15 seconds; answers have no time limit, so long strea
 git clone https://github.com/ZharfAI/zharf && cd zharf
 go build .                  # needs Go 1.25; standard library only
 go test ./...
-VERSION=0.2.0 scripts/build.sh   # every release binary, version.json and SHA256SUMS in dist/
+VERSION=0.3.0 scripts/build.sh   # every release binary, version.json and SHA256SUMS in dist/
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems to security@zharf.ai

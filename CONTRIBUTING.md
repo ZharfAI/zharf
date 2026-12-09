@@ -18,7 +18,7 @@ go vet ./...
 scripts and `SHA256SUMS`:
 
 ```bash
-VERSION=0.2.0 scripts/build.sh
+VERSION=0.3.0 scripts/build.sh
 ```
 
 ## Layout
