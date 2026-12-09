@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-const modelsUsage = `Usage: zharf models [--search WORDS] [--type TYPE] [--limit N] [--json]
+const modelsUsage = `Usage: zharf models [--search WORDS] [--type TYPE] [--plan] [--limit N] [--json]
        (also: zharf list, zharf ls)
 
 Lists the platform's models, the families people use most first (GPT-5, Gemini 3, DeepSeek V4,
@@ -19,6 +19,8 @@ Flags:
   -t, --type TYPE      text, image, audio, video, embedding or other
                        (audio covers speech, transcription and music; other is the
                        decisions models)
+  -p, --plan           Only the models your ژرف‌یار plan covers (needs 'zharf login');
+                       the rest are paid from the wallet
   -n, --limit N        Show at most N models
   --json               The models as JSON, in the same order
 
@@ -31,6 +33,7 @@ var modelsFlags = []flagDef{
 	{long: "search", short: "s", value: true},
 	{long: "type", short: "t", value: true},
 	{long: "limit", short: "n", value: true},
+	{long: "plan", short: "p"},
 	{long: "json"},
 }
 
@@ -53,6 +56,13 @@ func cmdModels(a *app, p parsed) error {
 		return err
 	}
 	models := filterModels(list.Data, search, kind)
+	var covered *planInfo
+	if p.has("plan") {
+		covered, models, err = planModels(a, models)
+		if err != nil {
+			return err
+		}
+	}
 	sortModels(models)
 	if limit != nil && *limit >= 0 && *limit < len(models) {
 		models = models[:*limit]
@@ -68,8 +78,47 @@ func cmdModels(a *app, p parsed) error {
 		return errQuiet
 	}
 	writeModelTable(a.stdout, models, a.out)
+	if covered != nil {
+		fmt.Fprintln(a.stderr, a.errp.dim(fmt.Sprintf("%d models your %s plan covers (%s). Any other model is paid from the wallet; prices are what the wallet would pay.", len(models), covered.title(), joinTiers(covered.Tiers))))
+		return nil
+	}
 	fmt.Fprintln(a.stderr, a.errp.dim(fmt.Sprintf("%d of %d models. %s", len(models), len(list.Data), pricesFootnote(list.PricesValidUntil))))
 	return nil
+}
+
+// planModels keeps the models the account's plan covers: those whose tier (GET /api/plans) is
+// one the plan opens (GET /v1/balance plan.tiers).
+func planModels(a *app, models []Model) (*planInfo, []Model, error) {
+	c, _, err := a.client(true)
+	if err != nil {
+		return nil, nil, err
+	}
+	ctx := context.Background()
+	b, err := c.balance(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if b.Plan == nil && b.WalletAfterPlan == nil {
+		return nil, nil, fmt.Errorf("%s does not tell the CLI about plans yet; see %s/plans", a.host, a.baseURL)
+	}
+	if b.Plan == nil {
+		return nil, nil, fmt.Errorf("you have no ژرف‌یار plan now, so every model is paid from the wallet; plans: %s/plans", a.baseURL)
+	}
+	cat, err := c.planCatalogue(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	open := map[string]bool{}
+	for _, tier := range b.Plan.Tiers {
+		open[tier] = true
+	}
+	kept := models[:0:0]
+	for _, m := range models {
+		if open[cat.Models[m.ID]] {
+			kept = append(kept, m)
+		}
+	}
+	return b.Plan, kept, nil
 }
 
 const showUsage = `Usage: zharf show <model> [--json]

@@ -413,12 +413,31 @@ func (s *chatSession) command(text string) bool {
 			line += fmt.Sprintf(" %d answer(s) had no cost reported; the dashboard has them: %s/usage", s.unknown, a.baseURL)
 		}
 		fmt.Fprintln(a.stderr, line)
+	case "/usage":
+		if err := cmdUsage(a, parsed{}); err != nil {
+			a.printError(err)
+		}
+	case "/status":
+		if err := cmdStatus(a, parsed{}); err != nil && !errors.Is(err, errQuiet) {
+			a.printError(err)
+		}
+	case "/wallet", "/extra-usage":
+		args := []string{}
+		if arg != "" {
+			args = []string{arg}
+		}
+		if err := cmdWallet(a, parsed{args: args}); err != nil && !errors.Is(err, errQuiet) {
+			a.printError(err)
+		}
 	case "/?", "/help":
 		fmt.Fprintln(a.stderr, `  """            Start and end a multi-line message
   /model <id>    Switch model (the conversation stays)
   /system <text> Set the system message; /system alone shows it, /system clear removes it
   /clear         Forget the conversation
   /cost          What this chat has cost so far
+  /usage         Your plan and wallet: what is used and what is left
+  /status        Version, key, plan and wallet
+  /wallet on|off Let the wallet pay what your plan cannot
   /bye           Leave (or Ctrl+D). Ctrl+C stops an answer.`)
 	default:
 		fmt.Fprintf(a.stderr, "Unknown command %s. Type /? for help.\n", name)

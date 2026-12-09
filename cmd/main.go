@@ -98,7 +98,10 @@ func commands() []command {
 		{name: "run", summary: "Chat with a model, or ask it once", usage: runUsage, flags: runFlags, run: cmdRun},
 		{name: "launch", summary: "Start Claude Code, OpenCode, Codex, Qwen Code or Hermes on a ژرف model", usage: launchUsage, flags: launchFlags, run: cmdLaunch},
 		{name: "serve", summary: "Serve the models locally over the Ollama and OpenAI APIs", usage: serveUsage, flags: serveFlags, run: cmdServe},
-		{name: "usage", summary: "Where to see spending and balance", usage: usageUsage, flags: usageFlags, run: cmdUsage},
+		{name: "usage", summary: "Your plan and wallet: what is used and what is left", usage: usageUsage, flags: usageFlags, run: cmdUsage},
+		{name: "status", summary: "Version, platform, key, plan and wallet at a glance", usage: statusUsage, run: cmdStatus},
+		{name: "wallet", aliases: []string{"extra-usage"}, summary: "Let the wallet pay what your plan cannot (on|off)", usage: walletUsage, run: cmdWallet},
+		{name: "statusline", summary: "One line of plan and wallet for Claude Code's status bar", usage: statuslineUsage, run: cmdStatusline},
 		{name: "update", summary: "Install the latest zharf", usage: updateUsage, flags: updateFlags, run: cmdUpdate},
 		{name: "version", summary: "Print the version", usage: "zharf version", run: cmdVersion},
 		{name: "help", summary: "Help for a command", usage: "zharf help [command]", run: nil},
@@ -251,8 +254,12 @@ func (a *app) hintFor(e *APIError) string {
 			return "The key comes from ZHARF_API_KEY; check it, or unset it to use the saved one."
 		}
 		return "Sign in again with `zharf login`."
+	case e.Code == "plan_tier_locked" || e.Code == "plan_model_not_covered":
+		return "Models your plan covers: `zharf models --plan`. To pay for this one from the wallet: `zharf wallet on`. Your plan: `zharf usage`."
+	case e.Code == "plan_allowance_used" || e.Code == "trial_allowance_used" || e.Code == "trial_daily_used":
+		return "See what is left with `zharf usage`. To keep going from the wallet: `zharf wallet on`. Plans: " + a.baseURL + "/plans"
 	case e.Code == "insufficient_balance" || e.Code == "key_spend_limit" || e.Status == http.StatusPaymentRequired:
-		return "Top up at " + a.baseURL + "/wallet, or raise the key's limit at " + a.baseURL + "/keys."
+		return "Top up at " + a.baseURL + "/wallet, or raise the key's limit at " + a.baseURL + "/keys. Your plan and wallet: `zharf usage`."
 	case e.Status == http.StatusTooManyRequests && e.RetryAfter > 0:
 		return fmt.Sprintf("Try again in %d s.", e.RetryAfter)
 	}
@@ -339,27 +346,4 @@ Global flags and environment:
 Run 'zharf help <command>' for a command's flags.
 `)
 	return b.String()
-}
-
-const usageUsage = `Usage: zharf usage [--open]
-
-Spending, balance and each request's cost are on the dashboard. API keys cannot read them
-(the usage API takes a dashboard sign-in, not a key), so this prints the links.
-
-Flags:
-  --open    Open the usage page in the browser`
-
-var usageFlags = []flagDef{{long: "open"}}
-
-func cmdUsage(a *app, p parsed) error {
-	fmt.Fprintln(a.stdout, "Usage and spending:   "+a.baseURL+"/usage")
-	fmt.Fprintln(a.stdout, "Balance and top-ups:  "+a.baseURL+"/wallet")
-	fmt.Fprintln(a.stdout, "API keys and limits:  "+a.baseURL+"/keys")
-	fmt.Fprintln(a.stdout, a.out.dim("API keys cannot read usage yet, so the CLI cannot show it here. Each `zharf run` answer prints its own cost."))
-	if p.has("open") {
-		if err := a.openBrowser(a.baseURL + "/usage"); err != nil {
-			fmt.Fprintln(a.stderr, "Could not open a browser:", err)
-		}
-	}
-	return nil
 }

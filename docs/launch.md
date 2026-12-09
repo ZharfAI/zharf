@@ -29,6 +29,12 @@ Zharf starts the installed `claude` executable with `--model`, sets the Messages
 `/anthropic` on your configured platform, and supplies your Zharf key in the child environment.
 Additional Claude Code arguments go after `--`.
 
+Claude Code's `/usage` reads Anthropic's own subscriptions only. So when neither your Claude Code
+settings (`~/.claude/settings.json`, or `CLAUDE_CONFIG_DIR`) nor the project's set a status line,
+the launch adds one with `--settings`: `zharf statusline`, which shows the model, your ژرف‌یار plan
+(the month used, a trial's day) and your wallet, reading the platform at most once a minute.
+Your own status line is never replaced.
+
 Install: `npm install -g @anthropic-ai/claude-code`
 
 ### Codex CLI (`codex`)
@@ -42,11 +48,18 @@ codex -c model_provider="zharf" \
       -c model_providers.zharf.base_url="https://platform.zharf.ai/v1" \
       -c model_providers.zharf.env_key="ZHARF_API_KEY" \
       -c model_providers.zharf.wire_api="responses" \
+      -c model_providers.zharf.stream_max_retries=1 \
       [your arguments]
 ```
 
 with `ZHARF_API_KEY` set in its environment. Codex speaks the Responses API, which the
 platform serves at `/v1/responses`.
+
+`stream_max_retries=1`: a refusal that trying again cannot change (your plan used up, an empty
+wallet) is said after one retry instead of six; the platform already retries the model itself.
+Codex's `/status` shows limits only for ChatGPT sign-ins (checked with Codex 0.174.0), so your
+ژرف‌یار plan and wallet are in `zharf usage`. The platform does send them in the headers Codex
+records as its rate limits, which apps that drive Codex (Zharf Code) can show.
 
 Install: `npm install -g @openai/codex`
 
