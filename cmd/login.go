@@ -23,6 +23,13 @@ the platform's page, and you approve the sign-in there. The platform then makes 
 named "zharf CLI · <this computer>", and zharf saves it in the macOS keychain, the Linux
 secret service (secret-tool), or ~/.config/zharf/credentials (mode 0600).
 
+Two ways to pay, as with Claude Code:
+  zharf login             Your Zharf account. Your ژرف‌یار plan pays first, on the models
+                          it covers; the wallet only once you turn it on (zharf wallet on).
+  zharf login --with-key  An API key you made at platform.zharf.ai/keys. Always paid
+                          from the wallet, never the plan.
+'zharf usage' shows which one is paying.
+
 Flags:
   --no-browser   Print the link without opening a browser
   --with-key     Read an existing API key from stdin instead:
@@ -290,7 +297,11 @@ func loginWithKey(a *app) error {
 	case keyUnchecked:
 		fmt.Fprintln(a.stderr, a.errp.dim("Could not check the key ("+detail+"); saving it anyway."))
 	}
-	return a.storeKey(key, &profile{SignedInAt: time.Now().UTC().Format(time.RFC3339), Method: "key"})
+	if err := a.storeKey(key, &profile{SignedInAt: time.Now().UTC().Format(time.RFC3339), Method: "key"}); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.stderr, a.errp.dim("This API key is paid from your wallet. To spend your ژرف‌یار plan, sign in with `zharf login` instead."))
+	return nil
 }
 
 // hideInput turns off terminal echo while a key is typed (Unix; a no-op elsewhere).

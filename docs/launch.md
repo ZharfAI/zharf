@@ -57,8 +57,9 @@ platform serves at `/v1/responses`.
 
 `stream_max_retries=1`: a refusal that trying again cannot change (your plan used up, an empty
 wallet) is said after one retry instead of six; the platform already retries the model itself.
-Codex's `/status` shows your ژرف‌یار plan as its limits (the month, a trial's day) and your
-wallet as its credits: the platform sends them in the headers Codex reads from any provider.
+Codex's `/status` shows limits only for ChatGPT sign-ins (checked with Codex 0.174.0), so your
+ژرف‌یار plan and wallet are in `zharf usage`. The platform does send them in the headers Codex
+records as its rate limits, which apps that drive Codex (Zharf Code) can show.
 
 Install: `npm install -g @openai/codex`
 

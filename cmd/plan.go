@@ -226,7 +226,8 @@ func writeUsage(w io.Writer, pal palette, host, baseURL string, b *balanceAnswer
 		} else {
 			fmt.Fprintf(w, "  %s %s\n", label("This key"), pal.yellow("pays from the wallet: the plan covers keys made by `zharf login` or Zharf Code"))
 		}
-	} else if !limited {
+	} else if !limited && b.WalletAfterPlan != nil {
+		// An older platform sends neither: it cannot say whether there is a plan.
 		fmt.Fprintf(w, "  %s none · %s\n", label("Plan"), pal.dim("plans: "+baseURL+"/plans"))
 	}
 
@@ -403,7 +404,7 @@ func cmdStatus(a *app, _ parsed) error {
 		if p.Today != nil {
 			row("Today", fmt.Sprintf("%s of %s ژرف left", p.Today.Left, p.Today.Limit))
 		}
-	} else if b.Key.SpendLimit == "" {
+	} else if b.Key.SpendLimit == "" && b.WalletAfterPlan != nil {
 		row("Plan", "none")
 	}
 	if b.Key.SpendLimit != "" {

@@ -254,7 +254,7 @@ func (a *app) hintFor(e *APIError) string {
 			return "The key comes from ZHARF_API_KEY; check it, or unset it to use the saved one."
 		}
 		return "Sign in again with `zharf login`."
-	case e.Code == "plan_tier_locked":
+	case e.Code == "plan_tier_locked" || e.Code == "plan_model_not_covered":
 		return "Models your plan covers: `zharf models --plan`. To pay for this one from the wallet: `zharf wallet on`. Your plan: `zharf usage`."
 	case e.Code == "plan_allowance_used" || e.Code == "trial_allowance_used" || e.Code == "trial_daily_used":
 		return "See what is left with `zharf usage`. To keep going from the wallet: `zharf wallet on`. Plans: " + a.baseURL + "/plans"

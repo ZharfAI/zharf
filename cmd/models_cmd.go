@@ -98,6 +98,9 @@ func planModels(a *app, models []Model) (*planInfo, []Model, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if b.Plan == nil && b.WalletAfterPlan == nil {
+		return nil, nil, fmt.Errorf("%s does not tell the CLI about plans yet; see %s/plans", a.host, a.baseURL)
+	}
 	if b.Plan == nil {
 		return nil, nil, fmt.Errorf("you have no ژرف‌یار plan now, so every model is paid from the wallet; plans: %s/plans", a.baseURL)
 	}

@@ -118,7 +118,16 @@ func TestUsageWithoutAPlanAndForALimitedKey(t *testing.T) {
 	if out := tio.stdout.String(); !strings.Contains(out, "Plan") || !strings.Contains(out, "none") || !strings.Contains(out, "25 ژرف") || strings.Contains(out, "zharf wallet on") {
 		t.Errorf("no-plan usage:\n%s", out)
 	}
-	// An older platform: no plan, no switch, the same answer otherwise.
+	// An older platform sends no plan and no switch: it cannot say there is no plan.
+	f.balance = `{"currency":"ZHARF","available":"25","balance":"25","key":{"spent":"0","spend_limit":null}}`
+	a, tio = planApp(t, f, "")
+	if err := cmdUsage(a, parsed{}); err != nil {
+		t.Fatal(err)
+	}
+	if out := tio.stdout.String(); strings.Contains(out, "none") || !strings.Contains(out, "25 ژرف") {
+		t.Errorf("older-platform usage:\n%s", out)
+	}
+	// A key with a spending limit.
 	f.balance = `{"currency":"ZHARF","available":"2.5","balance":null,"key":{"spent":"1.5","spend_limit":"4"}}`
 	a, tio = planApp(t, f, "")
 	if err := cmdUsage(a, parsed{}); err != nil {

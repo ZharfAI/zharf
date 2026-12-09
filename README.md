@@ -280,11 +280,11 @@ zharf wallet off       # ...or the call stops and says so (the default)
 zharf status           # version, key, plan and wallet in a few lines
 ```
 
-Inside the agents: Codex's `/status` shows the plan (the month, a trial's day) and the wallet
-as its own limits and credits, since the platform sends them the way Codex reads them. Claude
-Code's `/usage` only knows Anthropic's subscriptions, so `zharf launch claude` puts the plan in
-Claude Code's status line (`zharf statusline`) unless you have a status line of your own.
-`zharf run` has `/usage`, `/status` and `/wallet` too.
+Inside the agents: Claude Code's `/usage` only knows Anthropic's subscriptions, so
+`zharf launch claude` puts the plan in Claude Code's status line (`zharf statusline`) unless you
+have a status line of your own. Codex's `/status` shows limits only for ChatGPT sign-ins, so
+with Codex run `zharf usage` in another terminal. `zharf run` has `/usage`, `/status` and
+`/wallet` too.
 
 ## `zharf update`
 
