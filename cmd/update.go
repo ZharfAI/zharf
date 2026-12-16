@@ -77,6 +77,31 @@ func looksLikeProgram(head []byte, goos string) bool {
 	}
 }
 
+// Keep the updater's network and disk budgets separate from long-running chat requests.
+const (
+	maxUpdateBytes = 128 << 20
+	updateTimeout  = 15 * time.Minute
+)
+
+// copyUpdate checks both known and streaming lengths. Read one extra byte so an
+// oversized response cannot look like a successful download right at the limit.
+func copyUpdate(dst io.Writer, src io.Reader, declared, limit int64) (int64, error) {
+	if declared > limit {
+		return 0, fmt.Errorf("the download exceeds the %d byte limit", limit)
+	}
+	n, err := io.Copy(dst, io.LimitReader(src, limit+1))
+	if err != nil {
+		return n, fmt.Errorf("the download was cut off: %w", err)
+	}
+	if n > limit {
+		return n, fmt.Errorf("the download exceeds the %d byte limit", limit)
+	}
+	if declared >= 0 && n != declared {
+		return n, fmt.Errorf("the download size differs: %d bytes, expected %d", n, declared)
+	}
+	return n, nil
+}
+
 func cmdUpdate(a *app, p parsed) error {
 	ctx := context.Background()
 	c, _, _ := a.client(false)
@@ -136,20 +161,19 @@ func cmdUpdate(a *app, p parsed) error {
 	}()
 
 	fmt.Fprintf(a.stderr, "Downloading zharf %s for %s…\n", info.Version, platform)
-	resp, err := c.do(ctx, http.MethodGet, "/cli/"+file, nil, false, http.Header{"Accept": {"application/octet-stream"}, "Accept-Encoding": {"identity"}})
+	download, stopDownload := context.WithTimeout(ctx, updateTimeout)
+	defer stopDownload()
+	resp, err := c.do(download, http.MethodGet, "/cli/"+file, nil, false, http.Header{"Accept": {"application/octet-stream"}, "Accept-Encoding": {"identity"}})
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	n, err := io.Copy(tmp, resp.Body)
+	n, err := copyUpdate(tmp, resp.Body, resp.ContentLength, maxUpdateBytes)
 	if err != nil {
-		return fmt.Errorf("the download was cut off: %w", err)
+		return err
 	}
 	if err := tmp.Close(); err != nil {
 		return err
-	}
-	if resp.ContentLength > 0 && n != resp.ContentLength {
-		return fmt.Errorf("the download is incomplete: %d of %d bytes", n, resp.ContentLength)
 	}
 	if n < 1<<20 {
 		return fmt.Errorf("the download is too small to be zharf (%d bytes)", n)
