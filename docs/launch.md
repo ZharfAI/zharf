@@ -125,6 +125,12 @@ For a custom endpoint Hermes sends the key it finds in `<VENDOR>_API_KEY`, the v
 taken from the host name (`platform.zharf.ai` → `ZHARF_API_KEY`). Hermes loads `~/.hermes/.env`
 over the environment, so a `CUSTOM_BASE_URL` or `ZHARF_API_KEY` set there wins.
 
+Hermes 1.0 opens its setup instead of a chat until it finds a provider, and `CUSTOM_BASE_URL` does
+not count. So when neither `OPENAI_BASE_URL` nor `OPENAI_API_KEY` is set, zharf also sets
+`OPENAI_BASE_URL=https://api.openai.com/v1`, the address Hermes assumes anyway. Requests still go
+to `CUSTOM_BASE_URL`. It is never the platform's address: Hermes sends `OPENAI_API_KEY` to the
+host `OPENAI_BASE_URL` names, and your OpenAI key must not go anywhere but OpenAI.
+
 Install: `curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash`
 
 ## Apps that are not launched

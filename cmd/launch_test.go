@@ -107,6 +107,33 @@ func TestLaunchHermes(t *testing.T) {
 	}
 }
 
+// Hermes 1.0 asks for its setup unless a provider variable is set. The one zharf sets must never be
+// the platform's address: Hermes would send the person's own OPENAI_API_KEY there.
+func TestLaunchHermesPassesItsFirstRunCheck(t *testing.T) {
+	const platform = "https://platform.zharf.ai/v1"
+	for _, c := range []struct{ name, base, key, want string }{
+		{"nothing set", "", "", "https://api.openai.com/v1"},
+		{"their own address", "https://proxy.example/v1", "", ""},
+		{"their own OpenAI key", "", "sk-theirs", ""},
+	} {
+		t.Setenv("OPENAI_BASE_URL", c.base)
+		t.Setenv("OPENAI_API_KEY", c.key)
+		p := &launchPlan{env: map[string]string{}}
+		if err := planHermes(nil, p, "deepseek-v4.1-flash", platform, "zk-k"); err != nil {
+			t.Fatal(err)
+		}
+		if got := p.env["OPENAI_BASE_URL"]; got != c.want {
+			t.Errorf("%s: OPENAI_BASE_URL %q, want %q", c.name, got, c.want)
+		}
+		if _, set := p.env["OPENAI_API_KEY"]; set {
+			t.Errorf("%s: OPENAI_API_KEY was changed", c.name)
+		}
+		if p.env["CUSTOM_BASE_URL"] != platform {
+			t.Errorf("%s: CUSTOM_BASE_URL %q", c.name, p.env["CUSTOM_BASE_URL"])
+		}
+	}
+}
+
 func TestLaunchOpenCode(t *testing.T) {
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)

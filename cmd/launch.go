@@ -149,6 +149,9 @@ func hermesKeyVar(apiBase string) string {
 	return strings.ToUpper(vendor) + "_API_KEY"
 }
 
+// openAIBase is the address OpenAI's clients use when OPENAI_BASE_URL is not set.
+const openAIBase = "https://api.openai.com/v1"
+
 // Hermes: its built-in "custom" provider, with the endpoint in CUSTOM_BASE_URL and the model
 // as -m. Nothing in ~/.hermes/config.yaml changes.
 func planHermes(_ *app, p *launchPlan, model, apiBase, key string) error {
@@ -159,6 +162,13 @@ func planHermes(_ *app, p *launchPlan, model, apiBase, key string) error {
 	p.args = []string{"--provider", "custom", "-m", model}
 	p.env["CUSTOM_BASE_URL"] = apiBase
 	p.env[keyVar] = key
+	// Hermes 1.0 opens its setup instead of a chat until it finds a provider, and its check does not
+	// count CUSTOM_BASE_URL. It counts OPENAI_BASE_URL, so a person with nothing set gets OpenAI's own
+	// address there: what Hermes assumes when it is empty, and never where this run's requests go. Not
+	// the platform's address: Hermes sends OPENAI_API_KEY to the host OPENAI_BASE_URL names.
+	if os.Getenv("OPENAI_BASE_URL") == "" && os.Getenv("OPENAI_API_KEY") == "" {
+		p.env["OPENAI_BASE_URL"] = openAIBase
+	}
 	p.notes = append(p.notes, "Hermes reads ~/.hermes/.env after the environment, so a CUSTOM_BASE_URL or "+keyVar+" set there wins.")
 	return nil
 }
