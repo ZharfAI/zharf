@@ -39,6 +39,11 @@ type app struct {
 	lookPath    func(string) (string, error)
 	execApp     func(path string, args, env []string) error
 	runOutput   func(name string, args ...string) (string, error)
+
+	// Problem reports (report.go): off in tests, development builds and where the person says so.
+	reportsOn bool
+	reports   []report
+	usedKey   string // the key this run found, if it needed one
 }
 
 // Main runs the command line with args (without the program name) and returns the exit status.
@@ -65,6 +70,7 @@ func newApp(noColor bool) *app {
 		lookPath:    exec.LookPath,
 		execApp:     execProgram,
 		runOutput:   commandOutput,
+		reportsOn:   reportsAllowed(),
 	}
 }
 
@@ -96,14 +102,16 @@ func commands() []command {
 		{name: "models", aliases: []string{"list", "ls"}, summary: "List the models and their prices in ژرف", usage: modelsUsage, flags: modelsFlags, run: cmdModels},
 		{name: "show", summary: "Show one model's details and prices", usage: showUsage, flags: showFlags, run: cmdShow},
 		{name: "run", summary: "Chat with a model, or ask it once", usage: runUsage, flags: runFlags, run: cmdRun},
+		{name: "image", summary: "Make a picture from words, or edit one", usage: imageUsage, flags: imageFlags, run: cmdImage},
 		{name: "launch", summary: "Start Claude Code, OpenCode, Codex, Qwen Code or Hermes on a ژرف model", usage: launchUsage, flags: launchFlags, run: cmdLaunch},
 		{name: "serve", summary: "Serve the models locally over the Ollama and OpenAI APIs", usage: serveUsage, flags: serveFlags, run: cmdServe},
 		{name: "usage", summary: "Your plan and wallet: what is used and what is left", usage: usageUsage, flags: usageFlags, run: cmdUsage},
 		{name: "status", summary: "Version, platform, key, plan and wallet at a glance", usage: statusUsage, run: cmdStatus},
 		{name: "wallet", aliases: []string{"extra-usage"}, summary: "Let the wallet pay what your plan cannot (on|off)", usage: walletUsage, run: cmdWallet},
+		{name: "topup", summary: "Add ژرف to your wallet on the bank's page", usage: topupUsage, flags: topupFlags, run: cmdTopup},
 		{name: "statusline", summary: "One line of plan and wallet for Claude Code's status bar", usage: statuslineUsage, run: cmdStatusline},
 		{name: "update", summary: "Install the latest zharf", usage: updateUsage, flags: updateFlags, run: cmdUpdate},
-		{name: "version", summary: "Print the version", usage: "zharf version", run: cmdVersion},
+		{name: "version", summary: "Print the version", usage: versionUsage, run: cmdVersion},
 		{name: "help", summary: "Help for a command", usage: "zharf help [command]", run: nil},
 	}
 }
@@ -184,7 +192,11 @@ func mainWith(argv []string) int {
 		return 2
 	}
 	a.host = hostOf(a.baseURL)
-	return exitCode(a, cmd.run(a, p))
+	a.noteStarted(cmd.name)
+	err = cmd.run(a, p)
+	a.noteFailure(cmd.name, p, err)
+	a.sendReports()
+	return exitCode(a, err)
 }
 
 // usageError is a mistake in how a command was typed (exit status 2).
@@ -259,7 +271,7 @@ func (a *app) hintFor(e *APIError) string {
 	case e.Code == "plan_allowance_used" || e.Code == "trial_allowance_used" || e.Code == "trial_daily_used":
 		return "See what is left with `zharf usage`. To keep going from the wallet: `zharf wallet on`. Plans: " + a.baseURL + "/plans"
 	case e.Code == "insufficient_balance" || e.Code == "key_spend_limit" || e.Status == http.StatusPaymentRequired:
-		return "Top up at " + a.baseURL + "/wallet, or raise the key's limit at " + a.baseURL + "/keys. Your plan and wallet: `zharf usage`."
+		return "Top up with `zharf topup` or at " + a.baseURL + "/wallet, or raise the key's limit at " + a.baseURL + "/keys. Your plan and wallet: `zharf usage`."
 	case e.Status == http.StatusTooManyRequests && e.RetryAfter > 0:
 		return fmt.Sprintf("Try again in %d s.", e.RetryAfter)
 	}
@@ -274,7 +286,7 @@ func (a *app) client(auth bool) (*Client, *keySource, error) {
 	}
 	// The environment first: a container may have no home folder for the key stores.
 	if src, err := findKey(nil, a.host); err == nil {
-		c.Key = src.Key
+		c.Key, a.usedKey = src.Key, src.Key
 		return c, src, nil
 	}
 	stores, err := a.stores()
@@ -285,7 +297,7 @@ func (a *app) client(auth bool) (*Client, *keySource, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	c.Key = src.Key
+	c.Key, a.usedKey = src.Key, src.Key
 	return c, src, nil
 }
 
@@ -336,12 +348,14 @@ Examples:
   cat notes.txt | zharf run gpt-5-mini "Summarise this in three bullets"
   zharf serve          # Ollama API on http://127.0.0.1:11434
   zharf launch codex --model gpt-5-mini
+  zharf image "یک گربه‌ی نارنجی کنار پنجره" -o cat.png
 
 Global flags and environment:
   --base-url URL     The platform (default https://platform.zharf.ai; env ZHARF_BASE_URL)
   --no-color         No colours (also NO_COLOR=1)
   ZHARF_API_KEY      Use this key instead of the saved one
   HTTPS_PROXY        Send everything through this proxy
+  ZHARF_NO_REPORTS   Set to 1 to send no problem reports ('zharf help version' says what they hold)
 
 Run 'zharf help <command>' for a command's flags.
 `)

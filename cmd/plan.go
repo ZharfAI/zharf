@@ -241,7 +241,7 @@ func writeUsage(w io.Writer, pal palette, host, baseURL string, b *balanceAnswer
 	if wallet == "" {
 		wallet = b.Available.String()
 	}
-	fmt.Fprintf(w, "  %s %s ژرف · %s\n", label("Wallet"), pal.bold(wallet), pal.dim("top up: "+baseURL+"/wallet"))
+	fmt.Fprintf(w, "  %s %s ژرف · %s\n", label("Wallet"), pal.bold(wallet), pal.dim("top up: zharf topup"))
 	if b.Plan != nil && b.Plan.CoversKey && b.WalletAfterPlan != nil {
 		if *b.WalletAfterPlan {
 			fmt.Fprintf(w, "  %s %s %s\n", label("When used up"), pal.green("the wallet pays"), pal.dim("(zharf wallet off to stop instead)"))

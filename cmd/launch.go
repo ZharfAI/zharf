@@ -34,10 +34,15 @@ like 'ollama launch'. Arguments after -- go to the app.
 
 OpenClaw runs its models in its own Gateway service; point it at 'zharf serve' instead (docs/launch.md shows how).
 
-Flags:
-  -m, --model ID   The model (required; see 'zharf models --type text')`
+Claude Code, Codex and OpenCode also get the platform's tools for this run, so the agent can make
+pictures, speech, music and video when you ask it to. Each one it makes is paid from your wallet,
+never your plan. --no-tools leaves them out.
 
-var launchFlags = []flagDef{{long: "model", short: "m", value: true}}
+Flags:
+  -m, --model ID   The model (required; see 'zharf models --type text')
+  --no-tools       Start the agent without the picture, voice and video tools`
+
+var launchFlags = []flagDef{{long: "model", short: "m", value: true}, {long: "no-tools"}}
 
 // launchPlan is what a launch runs: the program, its arguments and the environment it gets.
 type launchPlan struct {
@@ -45,6 +50,8 @@ type launchPlan struct {
 	args  []string
 	env   map[string]string
 	notes []string
+	// toolsURL is the platform's MCP server, or empty when the agent gets no tools of ours.
+	toolsURL string
 }
 
 type launchApp struct {
@@ -84,6 +91,16 @@ func planClaude(a *app, p *launchPlan, model, _ string, key string) error {
 		p.args = append(p.args, "--settings", string(settings))
 		p.notes = append(p.notes, "Claude Code's status line shows your plan and wallet ('zharf usage' has the details).")
 	}
+	if p.toolsURL != "" {
+		// Claude Code fills in ${ZHARF_API_KEY} itself, so the key stays out of the arguments, which
+		// every program on the computer can read. (It blanks ANTHROPIC_AUTH_TOKEN there.)
+		servers, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"zharf": map[string]any{
+			"type": "http", "url": p.toolsURL, "headers": map[string]string{"Authorization": "Bearer ${ZHARF_API_KEY}"},
+		}}})
+		p.env["ZHARF_API_KEY"] = key
+		// First, and never last: --mcp-config takes every following word that is not a flag.
+		p.args = append([]string{"--mcp-config", string(servers)}, p.args...)
+	}
 	// Keep credentials and cloud provider overrides for other Claude profiles out of this run.
 	for _, name := range []string{
 		"ANTHROPIC_API_KEY", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_OAUTH_TOKEN",
@@ -113,6 +130,14 @@ func planCodex(_ *app, p *launchPlan, model, apiBase, key string) error {
 		// A refusal (a plan used up, an empty wallet) is said once: Codex would otherwise ask
 		// five more times. The platform already retries the model for it.
 		"-c", "model_providers.zharf.stream_max_retries=1",
+	}
+	if p.toolsURL != "" {
+		p.args = append(p.args,
+			"-c", "mcp_servers.zharf.url="+tomlString(p.toolsURL),
+			"-c", "mcp_servers.zharf.bearer_token_env_var="+tomlString("ZHARF_API_KEY"),
+			// Slow work answers with a job after 45 s; the rest is for sending pictures on a slow line.
+			"-c", "mcp_servers.zharf.tool_timeout_sec=180",
+		)
 	}
 	p.env["ZHARF_API_KEY"] = key
 	return nil
@@ -199,7 +224,14 @@ func planOpenCode(a *app, p *launchPlan, model, apiBase, key string) error {
 			return fmt.Errorf("zharf launch works with OpenCode 2 (this is %s). Upgrade: curl -fsSL https://opencode.ai/v2/install | bash", strings.TrimSpace(out))
 		}
 	}
-	content, err := json.Marshal(opencodeConfig(model, apiBase))
+	config := opencodeConfig(model, apiBase)
+	if p.toolsURL != "" {
+		config["mcp"] = map[string]any{"servers": map[string]any{"zharf": map[string]any{
+			"type": "remote", "url": p.toolsURL, "oauth": false,
+			"headers": map[string]string{"Authorization": "Bearer {env:ZHARF_API_KEY}"},
+		}}}
+	}
+	content, err := json.Marshal(config)
 	if err != nil {
 		return err
 	}
@@ -254,6 +286,9 @@ func cmdLaunch(a *app, p parsed) error {
 	}
 	path, err := a.lookPath(chosen.binary)
 	if err != nil {
+		// The report names the account when there is one: support is asked about this one often.
+		_, _, _ = a.client(true)
+		a.report(report{Event: "agent_failed", Agent: chosen.name, Code: "not_installed"})
 		fmt.Fprintf(a.stderr, "%s is not installed. Install it with:\n\n  %s\n\nthen run this again.\n", chosen.title, chosen.install)
 		return errQuiet
 	}
@@ -278,14 +313,26 @@ func cmdLaunch(a *app, p parsed) error {
 
 	plan := &launchPlan{path: path, env: map[string]string{}}
 	apiBase := a.baseURL + "/v1"
+	if !p.has("no-tools") {
+		plan.toolsURL = a.baseURL + "/mcp"
+	}
 	if err := chosen.plan(a, plan, model, apiBase, c.Key); err != nil {
 		return err
+	}
+	if plan.toolsURL != "" {
+		if chosen.name == "qwen" || chosen.name == "hermes" {
+			plan.notes = append(plan.notes, "To have a picture made, ask it to run 'zharf image' (paid from your wallet).")
+		} else {
+			plan.notes = append(plan.notes, "It can make pictures, speech, music and video for you, each paid from your wallet (--no-tools to leave that out).")
+		}
 	}
 	plan.args = append(plan.args, extra...)
 	for _, note := range plan.notes {
 		fmt.Fprintln(a.stderr, a.errp.dim(note))
 	}
 	fmt.Fprintf(a.stderr, "Launching %s with %s on %s (key %s from %s)…\n", chosen.title, a.errp.bold(model), a.host, keyPrefix(c.Key), src.Where)
+	// The app replaces zharf, so what there is to report goes now.
+	a.sendReports()
 	return a.execApp(plan.path, plan.args, mergeEnv(os.Environ(), plan.env))
 }
 

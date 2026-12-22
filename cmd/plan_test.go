@@ -228,7 +228,7 @@ func TestStatuslineIsOneLineAndReadsThePlatformOnceAMinute(t *testing.T) {
 func TestLaunchClaudeAddsTheStatusLineOnlyWithoutTheirOwn(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	tio, base, err := launchTest(t, "claude", "--model", "qwen3.5-9b")
+	tio, base, err := launchTest(t, "claude", "--model", "qwen3.5-9b", "--no-tools")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestLaunchClaudeAddsTheStatusLineOnlyWithoutTheirOwn(t *testing.T) {
 		t.Error("the status line must ask the same platform")
 	}
 	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"statusLine":{"type":"command","command":"mine"}}`), 0o600)
-	tio, _, err = launchTest(t, "claude", "--model", "qwen3.5-9b")
+	tio, _, err = launchTest(t, "claude", "--model", "qwen3.5-9b", "--no-tools")
 	if err != nil {
 		t.Fatal(err)
 	}

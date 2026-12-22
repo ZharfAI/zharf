@@ -54,7 +54,7 @@ zharf run qwen3.5-plus               # chat
 zharf serve                          # Ollama API on http://127.0.0.1:11434
 ```
 
-`zharf usage` shows your plan and wallet. Top-ups are on [platform.zharf.ai/wallet](https://platform.zharf.ai/wallet).
+`zharf usage` shows your plan and wallet; `zharf topup` adds ژرف to it.
 
 ## Commands
 
@@ -67,10 +67,12 @@ zharf serve                          # Ollama API on http://127.0.0.1:11434
 | `zharf show <model>` | One model's details |
 | `zharf run <model> [prompt]` | Ask once, or chat |
 | `zharf serve` | Serve the models over the Ollama and OpenAI APIs |
+| `zharf image <prompt>` | Make a picture from words, or edit one |
 | `zharf launch <app> --model <id>` | Start Claude Code, OpenCode, Codex, Qwen Code or Hermes on a ژرف model |
 | `zharf usage` | Your ژرف‌یار plan and wallet: what is used, what is left, when it ends |
 | `zharf status` | Version, platform, key, plan and wallet at a glance |
 | `zharf wallet [on\|off]` (`extra-usage`) | Let the wallet pay what your plan cannot |
+| `zharf topup [amount]` | Add ژرف to your wallet on the bank's page |
 | `zharf statusline` | One line of plan and wallet, for Claude Code's status bar |
 | `zharf update` | Install the latest zharf |
 | `zharf version`, `zharf help [command]` | |
@@ -170,6 +172,30 @@ In a chat:
 Flags: `--system`, `--temperature`, `--max-tokens`, `--effort low|medium|high`,
 `--hide-thinking`, `-q/--quiet` (no cost line).
 
+### `zharf image`
+
+```bash
+zharf image "یک گربه‌ی نارنجی کنار پنجره" -o cat.png
+zharf image "A poster for a jazz night" --aspect 3:4 -n 2
+zharf image "Make the sky a sunset" --edit street.jpg
+```
+
+Makes a picture from words, or edits up to four of your own, and prints the saved file's path. It
+never writes over a file unless you add `--force`. Each picture is paid from your wallet, never
+your plan, and its cost is shown when it is done. `--model` picks the image model
+(`zharf models --type image`).
+
+### `zharf topup`
+
+```bash
+zharf topup            # the prices, then asks how much
+zharf topup 500        # 500 ژرف
+```
+
+Opens the bank's own page in your browser. You pay there with your bank card, and zharf says when
+the ژرف is in your wallet. It needs a sign-in made with `zharf login`; with a key made by hand,
+use [platform.zharf.ai/wallet](https://platform.zharf.ai/wallet).
+
 ## `zharf serve`
 
 ```bash
@@ -250,6 +276,10 @@ zharf launch hermes -m deepseek-v4-flash -- --yolo     # after --: the app's own
 | `qwen` (Qwen Code) | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` for this run |
 | `hermes` (Hermes Agent) | `--provider custom` with `CUSTOM_BASE_URL`; `config.yaml` is not changed |
 
+Claude Code, Codex and OpenCode also get the platform's picture, voice, music and video tools for
+the run, so you can ask the agent for an image or a voice-over. Each one it makes is paid from your
+wallet, never your plan. `--no-tools` leaves them out. Qwen Code and Hermes can run `zharf image`.
+
 If the app is missing, zharf prints its install command. OpenClaw can use zharf through
 `zharf serve`.
 Details: [docs/launch.md](docs/launch.md).
@@ -267,7 +297,7 @@ platform.zharf.ai · ژرف‌یار Plus
                 338.2 of 450 ژرف used · 111.8 left · month ends Dec 18, 17:40 (in 9 days)
 
   Plan covers   fast, everyday and advanced models · zharf models --plan
-  Wallet        12.5 ژرف · top up: https://platform.zharf.ai/wallet
+  Wallet        12.5 ژرف · top up: zharf topup
   When used up  calls stop and say so (zharf wallet on to continue from the wallet)
 ```
 
@@ -297,6 +327,14 @@ zharf update --check   # only say whether there is a newer version
 `/cli/zharf-<os>-<arch>`, checks its size and that it is a program for this system, runs it
 once, then swaps it in with a rename.
 
+## Problem reports
+
+Once a day in use, and when a sign-in, an update or `zharf launch` fails, zharf tells the platform
+its version, your operating system and processor type, the agent's name and a short code for the
+cause, such as `network`. It never sends a prompt, an answer, a file or its name, a path, a command
+line or the text of an error. While you are signed in the report carries your key, so support can see
+what went wrong. `ZHARF_NO_REPORTS=1` turns them off; `DO_NOT_TRACK=1` and `CI` do too.
+
 ## Environment
 
 | Variable | |
@@ -308,6 +346,7 @@ once, then swaps it in with a rename.
 | `ZHARF_ORIGINS` | Extra browser origins `zharf serve` accepts (comma-separated) |
 | `ZHARF_CONFIG_DIR` | Where zharf keeps its files (default `~/.config/zharf`, `%APPDATA%\zharf`) |
 | `ZHARF_KEYRING=file` | Keep the key in the credentials file, not the system keychain |
+| `ZHARF_NO_REPORTS=1` | Send no [problem reports](#problem-reports) |
 | `NO_COLOR` | No colours (`--no-color` too) |
 
 Connections time out after 15 seconds; answers have no time limit, so long streams are never cut.
@@ -318,7 +357,7 @@ Connections time out after 15 seconds; answers have no time limit, so long strea
 git clone https://github.com/ZharfAI/zharf && cd zharf
 go build .                  # needs Go 1.25; standard library only
 go test ./...
-VERSION=0.3.0 scripts/build.sh   # every release binary, version.json and SHA256SUMS in dist/
+VERSION=0.4.0 scripts/build.sh   # every release binary, version.json and SHA256SUMS in dist/
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems to security@zharf.ai
@@ -399,7 +438,22 @@ zharf launch opencode -m qwen3.5-plus
 
 <div dir="rtl">
 
+Claude Code و Codex و OpenCode در این حالت ابزارهای تصویر، صدا، موسیقی و ویدیوی ژرف را هم دارند. کافی است از دستیار بخواهید تصویر یا صدایی برایتان بسازد. هزینه‌ی هر کدام از کیف پول کم می‌شود، نه از پلن. اگر این ابزارها را نمی‌خواهید، `--no-tools` را اضافه کنید.
+
 جزئیات هر برنامه در [docs/launch.md](docs/launch.md) آمده است.
+
+### ساخت تصویر
+
+</div>
+
+```bash
+zharf image "یک گربه‌ی نارنجی کنار پنجره" -o cat.png
+zharf image "آسمان را غروب کن" --edit street.jpg
+```
+
+<div dir="rtl">
+
+تصویر در همان پوشه ذخیره می‌شود و هزینه‌اش از کیف پول کم می‌شود. zharf روی فایلی که از قبل هست چیزی نمی‌نویسد، مگر اینکه `--force` را اضافه کنید.
 
 ### پلن ژرف‌یار و کیف پول
 
@@ -407,13 +461,19 @@ zharf launch opencode -m qwen3.5-plus
 
 وقتی سهمیه تمام شود یا مدلی بالاتر از پلنتان انتخاب کنید، کار می‌ایستد و zharf به شما خبر می‌دهد. اگر می‌خواهید در این حالت هزینه از کیف پول برداشته شود، `zharf wallet on` را بزنید؛ `zharf wallet off` آن را خاموش می‌کند. همین تنظیم در صفحه پلن‌ها در platform.zharf.ai هم هست.
 
+برای افزایش اعتبار کیف پول، `zharf topup` را بزنید. مبلغ را انتخاب می‌کنید، درگاه بانک در مرورگر باز می‌شود و بعد از پرداخت، نتیجه در ترمینال می‌آید.
+
+### گزارش مشکل‌ها
+
+zharf روزی یک بار، و هر وقت ورود، به‌روزرسانی یا `zharf launch` انجام نشود، نسخه‌ی خودش، سیستم‌عامل، نام دستیار و یک شناسه‌ی کوتاه از علت را به پلتفرم می‌فرستد. متن پرسش و پاسخ، نام فایل‌ها، مسیرها و متن خطا هیچ‌وقت ارسال نمی‌شود. اگر وارد حساب شده باشید، گزارش با کلید شما فرستاده می‌شود تا پشتیبانی بتواند کمکتان کند. با `ZHARF_NO_REPORTS=1` خاموش می‌شود.
+
 ### متغیرهای محیطی
 
 - `ZHARF_API_KEY`: به جای کلید ذخیره‌شده از این کلید استفاده می‌شود.
 - `HTTPS_PROXY`: همه‌ی درخواست‌ها از این پراکسی می‌گذرند.
 - `ZHARF_BASE_URL`: نشانی پلتفرم، اگر نشانی دیگری لازم دارید.
 
-### گزارش مشکل و مشارکت
+### تماس و مشارکت
 
 مشکل‌ها و پیشنهادها را در [Issues](https://github.com/ZharfAI/zharf/issues) بنویسید. مشکل‌های امنیتی را به security@zharf.ai بفرستید. این پروژه متن‌باز است و با مجوز MIT منتشر شده است. راهنمای مشارکت در [CONTRIBUTING.md](CONTRIBUTING.md) است.
 

@@ -15,6 +15,18 @@ zharf launch hermes -m deepseek-v4-flash -- --yolo
 zharf checks that the model exists and is a text model before it starts anything. If the app
 is not installed, it prints the install command and exits with status 1.
 
+## Picture, voice, music and video tools
+
+Claude Code, Codex and OpenCode also get the platform's MCP server (`https://platform.zharf.ai/mcp`)
+for the run, under the name `zharf`, so you can ask the agent for an image, a voice-over, a
+transcript, music or a video. Each one it makes is paid from your wallet, never your plan. The agent
+asks before it uses a tool as your own settings for it say, so with approvals turned off it spends
+without asking. `--no-tools` starts the agent without them.
+
+The key is never in the arguments, which every program on the computer can read: each app fills it in
+from `ZHARF_API_KEY`. Qwen Code (0.31) sends such a variable as it is written, and Hermes takes MCP
+servers from its own `config.yaml` only, so these two get none; ask them to run `zharf image`.
+
 ## What each app gets
 
 ### Claude Code (`claude`)
@@ -25,7 +37,7 @@ Run `zharf login` once, then choose a model:
 zharf launch claude --model glm-5.4
 ```
 
-Zharf starts the installed `claude` executable with `--model`, sets the Messages base URL to
+Zharf starts the installed `claude` executable with `--model` and `--mcp-config` (the tools above), sets the Messages base URL to
 `/anthropic` on your configured platform, and supplies your Zharf key in the child environment.
 Additional Claude Code arguments go after `--`.
 
@@ -49,6 +61,9 @@ codex -c model_provider="zharf" \
       -c model_providers.zharf.env_key="ZHARF_API_KEY" \
       -c model_providers.zharf.wire_api="responses" \
       -c model_providers.zharf.stream_max_retries=1 \
+      -c mcp_servers.zharf.url="https://platform.zharf.ai/mcp" \
+      -c mcp_servers.zharf.bearer_token_env_var="ZHARF_API_KEY" \
+      -c mcp_servers.zharf.tool_timeout_sec=180 \
       [your arguments]
 ```
 
@@ -80,7 +95,17 @@ run only:
       "models": { "<id>": { "name": "<id>" } }
     }
   },
-  "model": "zharf/<id>"
+  "model": "zharf/<id>",
+  "mcp": {
+    "servers": {
+      "zharf": {
+        "type": "remote",
+        "url": "https://platform.zharf.ai/mcp",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {env:ZHARF_API_KEY}" }
+      }
+    }
+  }
 }
 ```
 
