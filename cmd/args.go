@@ -11,11 +11,12 @@ import (
 // `zharf run qwen3.5-9b "hi" --system "…"` should work the way people type it.
 
 // flagDef names one flag: its long name, an optional one-letter short name, and whether it
-// takes a value.
+// takes a value. A flag with many may be given more than once; list gives all its values.
 type flagDef struct {
 	long  string
 	short string
 	value bool
+	many  bool
 }
 
 type parsed struct {
@@ -30,6 +31,14 @@ func (p parsed) str(name, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// list is every value of a flag that may be repeated.
+func (p parsed) list(name string) []string {
+	if v, ok := p.flags[name]; ok {
+		return strings.Split(v, "\x00")
+	}
+	return nil
 }
 
 func (p parsed) num(name string) (*float64, error) {
@@ -72,6 +81,12 @@ func parseArgs(argv []string, defs []flagDef) (parsed, error) {
 			byShort[d.short] = d
 		}
 	}
+	set := func(def flagDef, value string) {
+		if earlier, ok := out.flags[def.long]; ok && def.many {
+			value = earlier + "\x00" + value
+		}
+		out.flags[def.long] = value
+	}
 	for i := 0; i < len(argv); i++ {
 		arg := argv[i]
 		if arg == "--" {
@@ -113,13 +128,13 @@ func parseArgs(argv []string, defs []flagDef) (parsed, error) {
 		case !def.value:
 			out.flags[def.long] = "true"
 		case inline != nil:
-			out.flags[def.long] = *inline
+			set(def, *inline)
 		default:
 			if i+1 >= len(argv) {
 				return out, fmt.Errorf("--%s needs a value", def.long)
 			}
 			i++
-			out.flags[def.long] = argv[i]
+			set(def, argv[i])
 		}
 	}
 	return out, nil

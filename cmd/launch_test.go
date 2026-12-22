@@ -22,6 +22,40 @@ func launchTest(t *testing.T, args ...string) (*testIO, string, error) {
 	return tio, f.URL, cmdLaunch(a, p)
 }
 
+// claudeTools is the --mcp-config of a launch: the key is a variable, never the key itself.
+func claudeTools(base string) string {
+	return `{"mcpServers":{"zharf":{"headers":{"Authorization":"Bearer ${ZHARF_API_KEY}"},"type":"http","url":"` + base + `/mcp"}}}`
+}
+
+// --no-tools: the agent starts without the platform's tools. No launch ever puts the key in the
+// arguments, which every program on the computer can read.
+func TestLaunchTools(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	for _, name := range []string{"claude", "codex", "opencode", "qwen"} {
+		for _, off := range []bool{false, true} {
+			args := []string{name, "--model", "qwen3.5-9b"}
+			if off {
+				args = append(args, "--no-tools")
+			}
+			tio, base, err := launchTest(t, args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			given := strings.Join(tio.execArgs, " ")
+			if strings.Contains(given, savedKey) {
+				t.Fatalf("%s: the key is in the arguments", name)
+			}
+			has := strings.Contains(given+tio.execEnv["OPENCODE_CONFIG_CONTENT"], base+"/mcp")
+			if has != (!off && name != "qwen") {
+				t.Fatalf("%s off=%v: tools given: %v", name, off, has)
+			}
+			if said := strings.Contains(tio.stderr.String(), "from your wallet"); said == off {
+				t.Fatalf("%s off=%v: %s", name, off, tio.stderr)
+			}
+		}
+	}
+}
+
 func TestLaunchClaude(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "unrelated-key")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "unrelated-token")
@@ -35,11 +69,11 @@ func TestLaunchClaude(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tio.execPath != "/opt/test/bin/claude" || !reflect.DeepEqual(tio.execArgs, []string{"--model", "qwen3.5-9b", "--resume"}) {
+		if tio.execPath != "/opt/test/bin/claude" || !reflect.DeepEqual(tio.execArgs, []string{"--mcp-config", claudeTools(base), "--model", "qwen3.5-9b", "--resume"}) {
 			t.Fatalf("unexpected launch: %s %q", tio.execPath, tio.execArgs)
 		}
 		if tio.execEnv["ANTHROPIC_BASE_URL"] != base+"/anthropic" || tio.execEnv["ANTHROPIC_AUTH_TOKEN"] != savedKey ||
-			tio.execEnv["ANTHROPIC_API_KEY"] != "" || tio.execEnv["CLAUDE_CODE_USE_BEDROCK"] != "" {
+			tio.execEnv["ZHARF_API_KEY"] != savedKey || tio.execEnv["ANTHROPIC_API_KEY"] != "" || tio.execEnv["CLAUDE_CODE_USE_BEDROCK"] != "" {
 			t.Fatal("incorrect Claude gateway environment")
 		}
 		if strings.Contains(tio.stderr.String()+tio.stdout.String(), savedKey) {
@@ -61,6 +95,9 @@ func TestLaunchCodex(t *testing.T) {
 		"-c", `model_providers.zharf.env_key="ZHARF_API_KEY"`,
 		"-c", `model_providers.zharf.wire_api="responses"`,
 		"-c", "model_providers.zharf.stream_max_retries=1",
+		"-c", `mcp_servers.zharf.url="` + base + `/mcp"`,
+		"-c", `mcp_servers.zharf.bearer_token_env_var="ZHARF_API_KEY"`,
+		"-c", "mcp_servers.zharf.tool_timeout_sec=180",
 		"exec", "hi",
 	}
 	if tio.execPath != "/opt/test/bin/codex" || !reflect.DeepEqual(tio.execArgs, want) {
@@ -147,7 +184,7 @@ func TestLaunchOpenCode(t *testing.T) {
 	if tio.execEnv["ZHARF_API_KEY"] != savedKey {
 		t.Fatal("ZHARF_API_KEY not passed")
 	}
-	want := `{"$schema":"https://opencode.ai/config.json","model":"zharf/qwen3.5-9b","providers":{"zharf":{"env":["ZHARF_API_KEY"],"models":{"qwen3.5-9b":{"name":"qwen3.5-9b"}},"name":"Zharf","package":"@opencode/ai/providers/openai-compatible","settings":{"baseURL":"` + base + `/v1"}}}}`
+	want := `{"$schema":"https://opencode.ai/config.json","mcp":{"servers":{"zharf":{"headers":{"Authorization":"Bearer {env:ZHARF_API_KEY}"},"oauth":false,"type":"remote","url":"` + base + `/mcp"}}},"model":"zharf/qwen3.5-9b","providers":{"zharf":{"env":["ZHARF_API_KEY"],"models":{"qwen3.5-9b":{"name":"qwen3.5-9b"}},"name":"Zharf","package":"@opencode/ai/providers/openai-compatible","settings":{"baseURL":"` + base + `/v1"}}}}`
 	if got := tio.execEnv["OPENCODE_CONFIG_CONTENT"]; got != want {
 		t.Fatalf("OPENCODE_CONFIG_CONTENT:\n got %s\nwant %s", got, want)
 	}
